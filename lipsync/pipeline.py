@@ -179,7 +179,7 @@ class Pipeline:
         }
 
     def synthesize(self, text: str, voice: str | None, reference: Path | None, target: Path,
-                   silence: dict[str, float]) -> tuple[np.ndarray, int]:
+                   silence: dict[str, float], word_delay: float) -> tuple[np.ndarray, int]:
         if reference is not None:
             normalized = target.with_name("reference.wav")
             normalize_reference(reference, normalized)
@@ -192,7 +192,23 @@ class Pipeline:
         original_silence = core_utils.V3_GAP_SILENCE
         core_utils.V3_GAP_SILENCE = silence
         try:
-            waveform = self.tts.infer(text, voice=voice, apply_watermark=False)
+            if word_delay == 0:
+                waveform = self.tts.infer(text, voice=voice, apply_watermark=False)
+            else:
+                words = text.split()
+                gap = np.zeros(round(self.tts.sample_rate * word_delay), dtype=np.float32)
+                parts = []
+                total_samples = 0
+                for index, word in enumerate(words):
+                    spoken = self.tts.infer(word, voice=voice, apply_watermark=False)
+                    parts.append(spoken)
+                    total_samples += len(spoken)
+                    if index < len(words) - 1:
+                        parts.append(gap)
+                        total_samples += len(gap)
+                    if total_samples > self.tts.sample_rate * MAX_AUDIO_SECONDS:
+                        raise InputError(f"Tiếng nói dài hơn {MAX_AUDIO_SECONDS} giây; hãy giảm delay hoặc rút ngắn văn bản.")
+                waveform = np.concatenate(parts)
         finally:
             core_utils.V3_GAP_SILENCE = original_silence
         rate = self.tts.sample_rate
@@ -205,7 +221,7 @@ class Pipeline:
 
     def render(self, face: Path | None, face_id: str | None, text: str,
                voice: str | None, reference: Path | None, silence: dict[str, float],
-               work: Path) -> dict:
+               word_delay: float, work: Path) -> dict:
         output = work / "video.mp4"
         audio = work / "speech.wav"
         prepared_item = self.faces.take(face_id) if face_id else None
@@ -217,7 +233,7 @@ class Pipeline:
             raise InputError("face_id không tồn tại, đã hết hạn hoặc đã được sử dụng.")
         try:
             stage = perf_counter()
-            waveform, rate = self.synthesize(text, voice, reference, audio, silence)
+            waveform, rate = self.synthesize(text, voice, reference, audio, silence, word_delay)
             tts_seconds = perf_counter() - stage
 
             face_seconds = 0.0

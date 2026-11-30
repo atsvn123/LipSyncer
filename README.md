@@ -51,6 +51,8 @@ The response contains a temporary, one-use `face_id`. It is held only in memory/
 
 The create form and `POST /api/videos` also accept custom pause lengths in seconds: `silence_minor` (default `0.3`), `silence_sentence` (default `0.5`) and `silence_para` (default `0.7`). Each value is limited to 0–5 seconds. These are minimum pauses; natural silence already present in the generated speech is preserved.
 
+`word_delay` (default `0.2`, range 0–5 seconds) inserts silence after every whitespace-separated word. A nonzero value synthesizes each word separately, which increases generation time and may make isolated words sound less connected. Set it to `0` to synthesize the full text normally.
+
 ```bash
 curl -X POST http://localhost:8000/api/videos \
   -F 'face_id=<face-id-from-prewarm>' \

@@ -44,6 +44,8 @@
         </div>
         <fieldset class="silence-settings">
           <legend>Khoảng nghỉ (giây)</legend>
+          <label for="word-delay">Sau mỗi từ</label>
+          <input id="word-delay" name="word_delay" type="number" min="0" max="5" step="0.05" value="0.2">
           <label for="silence-minor">Trong câu</label>
           <input id="silence-minor" name="silence_minor" type="number" min="0" max="5" step="0.1" value="0.3">
           <label for="silence-sentence">Giữa câu</label>
@@ -51,6 +53,7 @@
           <label for="silence-para">Giữa đoạn</label>
           <input id="silence-para" name="silence_para" type="number" min="0" max="5" step="0.1" value="0.7">
         </fieldset>
+        <small>Delay sau mỗi từ sẽ tổng hợp từng từ riêng, nên thời gian tạo video lâu hơn.</small>
         <button id="submit" type="submit" disabled>Tạo video MP4</button>
         <p id="status" role="status" aria-live="polite">Đang tải danh sách preset…</p>
       </form>

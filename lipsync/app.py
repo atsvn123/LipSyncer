@@ -154,7 +154,7 @@ def extension(upload, allowed: set[str], label: str) -> str:
 async def inputs(request: Request, work: Path) -> tuple:
     if request.headers.get("content-type", "").split(";", 1)[0].lower() != "multipart/form-data":
         raise HTTPException(415, "Dùng multipart/form-data.")
-    async with request.form(max_files=2, max_fields=7, max_part_size=FACE_LIMIT) as form:
+    async with request.form(max_files=2, max_fields=8, max_part_size=FACE_LIMIT) as form:
         text = form.get("text", "")
         if not isinstance(text, str) or not 1 <= len(text.strip()) <= TEXT_LIMIT:
             raise HTTPException(422, f"Văn bản phải có từ 1 đến {TEXT_LIMIT} ký tự.")
@@ -173,6 +173,12 @@ async def inputs(request: Request, work: Path) -> tuple:
             if not math.isfinite(value) or not 0 <= value <= 5:
                 raise HTTPException(422, f"Khoảng nghỉ {key} phải là số từ 0 đến 5 giây.")
             silence[key] = value
+        try:
+            word_delay = float(form.get("word_delay", 0.20))
+        except (TypeError, ValueError):
+            raise HTTPException(422, "Delay giữa mỗi từ phải là số từ 0 đến 5 giây.") from None
+        if not math.isfinite(word_delay) or not 0 <= word_delay <= 5:
+            raise HTTPException(422, "Delay giữa mỗi từ phải là số từ 0 đến 5 giây.")
         face_id = form.get("face_id") or None
         face = form.get("face")
         if face_id and face is not None:
@@ -189,7 +195,7 @@ async def inputs(request: Request, work: Path) -> tuple:
             await run_in_threadpool(save_upload, reference, reference_path, REFERENCE_LIMIT)
         if face_path is not None:
             await run_in_threadpool(save_upload, face, face_path, FACE_LIMIT)
-        return face_path, face_id, text.strip(), voice, reference_path, silence
+        return face_path, face_id, text.strip(), voice, reference_path, silence, word_delay
 
 
 async def face_input(request: Request, work: Path) -> Path:
@@ -242,6 +248,7 @@ MULTIPART_SCHEMA = {
             "silence_minor": {"type": "number", "minimum": 0, "maximum": 5, "default": 0.3},
             "silence_sentence": {"type": "number", "minimum": 0, "maximum": 5, "default": 0.5},
             "silence_para": {"type": "number", "minimum": 0, "maximum": 5, "default": 0.7},
+            "word_delay": {"type": "number", "minimum": 0, "maximum": 5, "default": 0.2},
         },
     }}}},
 }
