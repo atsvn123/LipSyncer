@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import math
 import os
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -153,7 +154,7 @@ def extension(upload, allowed: set[str], label: str) -> str:
 async def inputs(request: Request, work: Path) -> tuple:
     if request.headers.get("content-type", "").split(";", 1)[0].lower() != "multipart/form-data":
         raise HTTPException(415, "Dùng multipart/form-data.")
-    async with request.form(max_files=2, max_fields=4, max_part_size=FACE_LIMIT) as form:
+    async with request.form(max_files=2, max_fields=7, max_part_size=FACE_LIMIT) as form:
         text = form.get("text", "")
         if not isinstance(text, str) or not 1 <= len(text.strip()) <= TEXT_LIMIT:
             raise HTTPException(422, f"Văn bản phải có từ 1 đến {TEXT_LIMIT} ký tự.")
@@ -163,6 +164,15 @@ async def inputs(request: Request, work: Path) -> tuple:
             raise HTTPException(422, "Chọn preset hoặc audio mẫu.")
         if voice is not None and not any(item["id"] == voice for item in request.app.state.engine.voices):
             raise HTTPException(422, "Không tìm thấy preset. Xem danh sách tại /api/voices.")
+        silence = {}
+        for key, default in (("minor", 0.30), ("sentence", 0.50), ("para", 0.70)):
+            try:
+                value = float(form.get(f"silence_{key}", default))
+            except (TypeError, ValueError):
+                raise HTTPException(422, f"Khoảng nghỉ {key} phải là số từ 0 đến 5 giây.") from None
+            if not math.isfinite(value) or not 0 <= value <= 5:
+                raise HTTPException(422, f"Khoảng nghỉ {key} phải là số từ 0 đến 5 giây.")
+            silence[key] = value
         face_id = form.get("face_id") or None
         face = form.get("face")
         if face_id and face is not None:
@@ -179,7 +189,7 @@ async def inputs(request: Request, work: Path) -> tuple:
             await run_in_threadpool(save_upload, reference, reference_path, REFERENCE_LIMIT)
         if face_path is not None:
             await run_in_threadpool(save_upload, face, face_path, FACE_LIMIT)
-        return face_path, face_id, text.strip(), voice, reference_path
+        return face_path, face_id, text.strip(), voice, reference_path, silence
 
 
 async def face_input(request: Request, work: Path) -> Path:
@@ -229,6 +239,9 @@ MULTIPART_SCHEMA = {
             "text": {"type": "string", "maxLength": TEXT_LIMIT},
             "voice_id": {"type": "string"},
             "reference_audio": {"type": "string", "format": "binary"},
+            "silence_minor": {"type": "number", "minimum": 0, "maximum": 5, "default": 0.3},
+            "silence_sentence": {"type": "number", "minimum": 0, "maximum": 5, "default": 0.5},
+            "silence_para": {"type": "number", "minimum": 0, "maximum": 5, "default": 0.7},
         },
     }}}},
 }

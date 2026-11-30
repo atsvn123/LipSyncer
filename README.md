@@ -49,6 +49,8 @@ curl -X POST http://localhost:8000/api/faces/prewarm \
 
 The response contains a temporary, one-use `face_id`. It is held only in memory/VRAM, expires after `LIPSYNC_FACE_TTL`, and is deleted when consumed. Create a video from a preset with that ID:
 
+The create form and `POST /api/videos` also accept custom pause lengths in seconds: `silence_minor` (default `0.3`), `silence_sentence` (default `0.5`) and `silence_para` (default `0.7`). Each value is limited to 0–5 seconds. These are minimum pauses; natural silence already present in the generated speech is preserved.
+
 ```bash
 curl -X POST http://localhost:8000/api/videos \
   -F 'face_id=<face-id-from-prewarm>' \

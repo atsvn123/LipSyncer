@@ -178,7 +178,8 @@ class Pipeline:
             },
         }
 
-    def synthesize(self, text: str, voice: str | None, reference: Path | None, target: Path) -> tuple[np.ndarray, int]:
+    def synthesize(self, text: str, voice: str | None, reference: Path | None, target: Path,
+                   silence: dict[str, float]) -> tuple[np.ndarray, int]:
         if reference is not None:
             normalized = target.with_name("reference.wav")
             normalize_reference(reference, normalized)
@@ -186,7 +187,14 @@ class Pipeline:
                 raise InputError("Audio mẫu cần ít nhất 1 giây; nên dùng khoảng 3–8 giây.")
             speaker, codes = self.tts.encode_reference(normalized)
             voice = {"speaker_emb": speaker, "codes": codes}
-        waveform = self.tts.infer(text, voice=voice, apply_watermark=False)
+        from vieneu_utils import core_utils
+
+        original_silence = core_utils.V3_GAP_SILENCE
+        core_utils.V3_GAP_SILENCE = silence
+        try:
+            waveform = self.tts.infer(text, voice=voice, apply_watermark=False)
+        finally:
+            core_utils.V3_GAP_SILENCE = original_silence
         rate = self.tts.sample_rate
         if waveform.size == 0 or not np.isfinite(waveform).all():
             raise InputError("Không tạo được tiếng nói từ văn bản này.")
@@ -196,7 +204,8 @@ class Pipeline:
         return waveform, rate
 
     def render(self, face: Path | None, face_id: str | None, text: str,
-               voice: str | None, reference: Path | None, work: Path) -> dict:
+               voice: str | None, reference: Path | None, silence: dict[str, float],
+               work: Path) -> dict:
         output = work / "video.mp4"
         audio = work / "speech.wav"
         prepared_item = self.faces.take(face_id) if face_id else None
@@ -208,7 +217,7 @@ class Pipeline:
             raise InputError("face_id không tồn tại, đã hết hạn hoặc đã được sử dụng.")
         try:
             stage = perf_counter()
-            waveform, rate = self.synthesize(text, voice, reference, audio)
+            waveform, rate = self.synthesize(text, voice, reference, audio, silence)
             tts_seconds = perf_counter() - stage
 
             face_seconds = 0.0

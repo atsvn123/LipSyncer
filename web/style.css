@@ -32,6 +32,10 @@ button, .button { display: inline-block; border-radius: 8px; border: 0; padding:
 .face-state { color: var(--muted); font-size: .9rem; }
 .face-state.ready { color: var(--accent); }
 .substatus { color: var(--muted); min-height: 1.5em; margin: 8px 0 0; }
+.silence-settings { display: grid; grid-template-columns: 1fr minmax(86px, 120px); gap: 6px 12px; margin: 16px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 6px; }
+.silence-settings legend { padding: 0 6px; color: var(--muted); }
+.silence-settings label { margin: 0; align-self: center; }
+.silence-settings input { padding: 6px 8px; }
 button:disabled { opacity: .6; cursor: wait; }
 #submit { width: 100%; margin-top: 18px; }
 #status { margin-bottom: 0; min-height: 1.55em; }
