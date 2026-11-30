@@ -4,7 +4,7 @@ set -euo pipefail
 APP="${APP:-/opt/lipsyncer}"
 VENV="${VENV:-/opt/venv}"
 MODEL_ROOT="${MODEL_ROOT:-/workspace/models}"
-UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/uv-cache}"
+UV_CACHE_DIR="${LIPSYNC_UV_CACHE_DIR:-/tmp/uv-cache}"
 export UV_CACHE_DIR
 
 if ! command -v git >/dev/null 2>&1 || ! command -v ffmpeg >/dev/null 2>&1 \
