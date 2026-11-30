@@ -94,26 +94,48 @@ sed -i 's/torch.load(model_path)/torch.load(model_path, weights_only=False)/' \
 
 if [[ -f /tmp/lipsync-api.pid ]] && kill -0 "$(cat /tmp/lipsync-api.pid)" 2>/dev/null; then
   echo "LipSyncer API is already running with PID $(cat /tmp/lipsync-api.pid)."
-  exit 0
+else
+  cd "$APP"
+  nohup env \
+    LIPSYNC_ROOT="$APP" \
+    LIPSYNC_DATA=/tmp/lipsync_data \
+    LIPSYNC_WORK=/tmp/lipsync_work \
+    PYTHONPATH="$APP/vendor/VieNeu-TTS/src:$APP/vendor/MuseTalk:$APP" \
+    CUDA_VISIBLE_DEVICES=0 \
+    TOKENIZERS_PARALLELISM=false \
+    HF_HUB_OFFLINE=1 \
+    HF_HOME=/tmp/huggingface \
+    HF_HUB_CACHE=/tmp/huggingface/hub \
+    HF_MODULES_CACHE=/tmp/huggingface/modules \
+    "$VENV/bin/python" -m uvicorn lipsync.app:app \
+    --host 0.0.0.0 --port "${PORT:-8000}" --workers 1 \
+    > /tmp/lipsync-api.log 2>&1 &
+
+  echo $! > /tmp/lipsync-api.pid
+  echo "LipSyncer starting (PID $(cat /tmp/lipsync-api.pid))."
 fi
 
-cd "$APP"
-nohup env \
-  LIPSYNC_ROOT="$APP" \
-  LIPSYNC_DATA=/tmp/lipsync_data \
-  LIPSYNC_WORK=/tmp/lipsync_work \
-  PYTHONPATH="$APP/vendor/VieNeu-TTS/src:$APP/vendor/MuseTalk:$APP" \
-  CUDA_VISIBLE_DEVICES=0 \
-  TOKENIZERS_PARALLELISM=false \
-  HF_HUB_OFFLINE=1 \
-  HF_HOME=/tmp/huggingface \
-  HF_HUB_CACHE=/tmp/huggingface/hub \
-  HF_MODULES_CACHE=/tmp/huggingface/modules \
-  "$VENV/bin/python" -m uvicorn lipsync.app:app \
-  --host 0.0.0.0 --port "${PORT:-8000}" --workers 1 \
-  > /tmp/lipsync-api.log 2>&1 &
+if [[ ! -x /tmp/cloudflared ]]; then
+  curl -L --fail --silent --show-error \
+    https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
+    -o /tmp/cloudflared
+  chmod +x /tmp/cloudflared
+fi
 
-echo $! > /tmp/lipsync-api.pid
-echo "LipSyncer starting (PID $(cat /tmp/lipsync-api.pid))."
+if [[ -f /tmp/cloudflared.pid ]] && kill -0 "$(cat /tmp/cloudflared.pid)" 2>/dev/null; then
+  echo "Cloudflare Tunnel is already running with PID $(cat /tmp/cloudflared.pid)."
+else
+  nohup /tmp/cloudflared tunnel --no-autoupdate \
+    --url "http://127.0.0.1:${PORT:-8000}" \
+    > /tmp/cloudflared.log 2>&1 &
+  echo $! > /tmp/cloudflared.pid
+  echo "Cloudflare Tunnel starting (PID $(cat /tmp/cloudflared.pid))."
+fi
+
+sleep 2
+echo "Cloudflare URL:"
+grep -o 'https://[-a-z0-9]*\.trycloudflare\.com' /tmp/cloudflared.log | tail -1 || \
+  echo "URL not available yet; run: grep trycloudflare /tmp/cloudflared.log"
 echo "Follow startup: tail -f /tmp/lipsync-api.log"
 echo "Check readiness: curl http://127.0.0.1:${PORT:-8000}/health"
+echo "Follow tunnel: tail -f /tmp/cloudflared.log"

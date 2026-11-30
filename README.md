@@ -13,9 +13,17 @@ curl -fsSL https://raw.githubusercontent.com/atsvn123/LipSyncer/main/pod-start.s
 bash /tmp/pod-start.sh
 ```
 
-The script clones the app to `/opt/lipsyncer`, installs dependencies in `/opt/venv`, fetches pinned inference source to the Pod disk, links model folders from `/workspace/models`, sets Hugging Face's runtime caches to `/tmp`, and starts the API. It does not download weights. Request files, model module cache, and generated-video history are on local Pod storage; copy anything that must persist elsewhere before terminating the Pod.
+The script clones the app to `/opt/lipsyncer`, installs dependencies in `/opt/venv`, fetches pinned inference source to the Pod disk, links model folders from `/workspace/models`, sets Hugging Face's runtime caches to `/tmp`, starts the API, and starts a Cloudflare Quick Tunnel to port 8000. It does not download weights. Request files, model module cache, and generated-video history are on local Pod storage; copy anything that must persist elsewhere before terminating the Pod.
 
 Expose port `8000` in the Pod's network settings. The dashboard is at `/`, interactive API docs at `/docs`, and health at `/health`.
+
+The script prints a temporary public URL such as `https://random-name.trycloudflare.com`. The same URL is also visible with:
+
+```bash
+grep trycloudflare /tmp/cloudflared.log
+```
+
+The API log is `/tmp/lipsync-api.log`; the tunnel log is `/tmp/cloudflared.log`. Stop only the tunnel with `kill "$(cat /tmp/cloudflared.pid)"`, or stop the API with `kill "$(cat /tmp/lipsync-api.pid)"`. Quick Tunnel URLs change after the tunnel or Pod stops. The tunnel is public and the app currently has no authentication, so anyone with the URL can submit GPU jobs.
 
 The service binds to all interfaces and intentionally has no login or API-key check, as requested. Keep the port behind the Pod's own network controls if it should not be publicly reachable. Uploads are bounded to 32 MiB per face file and 8 MiB per voice clip. Video inputs are limited to 5 seconds by default, audio to 30 seconds, and text to 400 characters.
 
