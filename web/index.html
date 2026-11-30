@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>LipSyncer · Tạo video tiếng Việt</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/assets/dashboard.js"></script>
+</head>
+<body>
+  <header>
+    <div class="container brand"><strong>LipSyncer</strong><a href="/docs">Tài liệu API ↗</a></div>
+  </header>
+  <main class="container">
+    <p class="eyebrow">VIENEU-TTS + MUSETALK</p>
+    <h1>Tạo video nói tiếng Việt</h1>
+    <p class="intro">Chọn ảnh hoặc video khuôn mặt, nhập lời thoại và chọn giọng đọc.</p>
+
+    <div class="workspace">
+      <form id="create" class="panel">
+        <h2>Đầu vào</h2>
+        <label for="face">Khuôn mặt</label>
+        <input id="face" name="face" type="file" accept=".jpg,.jpeg,.png,.webp,.bmp,.mp4,.mov,.webm,.mkv,.avi" required>
+        <small>Ảnh hoặc clip ngắn thấy rõ một mặt · Tối đa 32 MiB</small>
+        <div class="face-actions">
+          <button id="prewarm" type="button" class="secondary">Chuẩn bị khuôn mặt trước</button>
+          <span id="face-state" class="face-state">Chưa chuẩn bị</span>
+        </div>
+        <input id="face-id" name="face_id" type="hidden">
+        <p id="prewarm-status" class="substatus" role="status" aria-live="polite"></p>
+        <label for="text">Lời thoại tiếng Việt</label>
+        <textarea id="text" name="text" rows="4" placeholder="Xin chào! Hôm nay mình rất vui được gặp lại các bạn." maxlength="400" required></textarea>
+        <label for="voice-mode">Nguồn giọng đọc</label>
+        <select id="voice-mode"><option value="preset">Preset VieNeu-TTS</option><option value="clone">Audio mẫu để clone giọng</option></select>
+        <div id="preset">
+          <label for="voice">Preset</label>
+          <select id="voice" name="voice_id"><option value="">Đang tải…</option></select>
+        </div>
+        <div id="clone" hidden>
+          <label for="reference">Audio mẫu</label>
+          <input id="reference" name="reference_audio" type="file" accept=".wav,.mp3,.m4a,.flac,.ogg,.aac,.webm" required disabled>
+          <small>Nên dùng giọng rõ, dài 3–8 giây · Tối đa 8 MiB</small>
+        </div>
+        <button id="submit" type="submit" disabled>Tạo video MP4</button>
+        <p id="status" role="status" aria-live="polite">Đang tải danh sách preset…</p>
+      </form>
+
+      <section class="panel" aria-labelledby="result-title">
+        <h2 id="result-title">Video kết quả</h2>
+        <div id="empty" class="empty">Video sẽ xuất hiện ở đây.</div>
+        <div id="result" hidden>
+          <video id="preview" controls playsinline preload="metadata"></video>
+          <div class="result-bar"><span id="summary"></span><a id="download" class="button" download>Tải MP4</a></div>
+          <h3>Thời gian xử lý</h3>
+          <dl id="timings"></dl>
+          <small>Giải mã khuôn mặt có thể chạy song song với tạo giọng.</small>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel history" aria-labelledby="history-title">
+      <h2 id="history-title">Video gần đây</h2>
+      <p id="history-status">Đang tải lịch sử…</p>
+      <ul id="history"></ul>
+    </section>
+  </main>
+</body>
+</html>
