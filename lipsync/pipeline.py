@@ -179,7 +179,8 @@ class Pipeline:
         }
 
     def synthesize(self, text: str, voice: str | None, reference: Path | None, target: Path,
-                   silence: dict[str, float], word_delay: float) -> tuple[np.ndarray, int]:
+                   silence: dict[str, float], word_delay: float,
+                   volume_percent: float) -> tuple[np.ndarray, int]:
         if reference is not None:
             normalized = target.with_name("reference.wav")
             normalize_reference(reference, normalized)
@@ -214,6 +215,7 @@ class Pipeline:
         rate = self.tts.sample_rate
         if waveform.size == 0 or not np.isfinite(waveform).all():
             raise InputError("Không tạo được tiếng nói từ văn bản này.")
+        waveform = np.clip(waveform * (volume_percent / 100), -1.0, 1.0)
         if len(waveform) > rate * MAX_AUDIO_SECONDS:
             raise InputError(f"Tiếng nói dài hơn {MAX_AUDIO_SECONDS} giây; hãy rút ngắn văn bản.")
         sf.write(target, waveform, rate, subtype="PCM_16")
@@ -221,7 +223,7 @@ class Pipeline:
 
     def render(self, face: Path | None, face_id: str | None, text: str,
                voice: str | None, reference: Path | None, silence: dict[str, float],
-               word_delay: float, work: Path) -> dict:
+               word_delay: float, volume_percent: float, work: Path) -> dict:
         output = work / "video.mp4"
         audio = work / "speech.wav"
         prepared_item = self.faces.take(face_id) if face_id else None
@@ -233,7 +235,8 @@ class Pipeline:
             raise InputError("face_id không tồn tại, đã hết hạn hoặc đã được sử dụng.")
         try:
             stage = perf_counter()
-            waveform, rate = self.synthesize(text, voice, reference, audio, silence, word_delay)
+            waveform, rate = self.synthesize(text, voice, reference, audio, silence,
+                                             word_delay, volume_percent)
             tts_seconds = perf_counter() - stage
 
             face_seconds = 0.0

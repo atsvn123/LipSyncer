@@ -1,103 +1,27 @@
 # LipSyncer
 
-API and lightweight dashboard for Vietnamese speech videos, using the VieNeu-TTS v3 Turbo and MuseTalk 1.5 GPU inference code. Model weights are loaded once when the server starts. Persistent source, repositories, model files, configuration, and output history live under `/workspace`; the virtual environment is on local Pod storage at `/opt/venv`, while upload/render scratch files use `/tmp/lipsync_work`.
+API and lightweight dashboard for Vietnamese speech videos, using VieNeu-TTS v3 Turbo and MuseTalk 1.5 GPU inference. Model weights are loaded once when the server starts. Source and the Python virtual environment live on the Pod at `/opt/lipsyncer` and `/opt/venv`; reusable model weights live on the Global Volume at `/workspace/models`; request scratch files and Hugging Face's runtime cache live under `/tmp`.
 
 The service reads available voices from `Vieneu.list_preset_voices()`. A face can be preprocessed once with `/api/faces/prewarm`, which returns a one-shot `face_id`. The prepared avatar exists only in RAM/VRAM, expires after a TTL, and is removed as soon as a render consumes it. There is no persistent face cache and no face cache key is written to `/workspace`.
 
 ## Linux Pod Setup
 
-Use a Linux x86-64 RunPod with an NVIDIA GPU, a current NVIDIA driver, network access for the first weight download, and preferably 24 GiB or more of GPU memory. A smaller GPU may require a lower batch size and disabling CUDA graphs. Install Python 3.11, Git, FFmpeg (including `ffprobe`), and ensure the Global Volume is mounted at `/workspace`.
+Use a Linux x86-64 RunPod with an NVIDIA GPU, a current NVIDIA driver, and Global Volume mounted at `/workspace`. Python 3.11, Git, FFmpeg (including `ffprobe`), and `uv` are installed or bootstrapped by `pod-start.sh`. The model folders must already exist at `/workspace/models/MuseTalk` and `/workspace/models/VieNeu-TTS`.
 
 ```bash
-sudo apt-get update
-sudo apt-get install -y git ffmpeg
-curl -LsSf https://astral.sh/uv/install.sh | sh
-git clone <this-project-repository> /workspace
-bash /workspace/start.sh
+curl -fsSL https://raw.githubusercontent.com/atsvn123/LipSyncer/main/pod-start.sh -o /tmp/pod-start.sh
+bash /tmp/pod-start.sh
 ```
 
-RunPod startup is one command:
+The script clones the app to `/opt/lipsyncer`, installs dependencies in `/opt/venv`, fetches pinned inference source to the Pod disk, links model folders from `/workspace/models`, sets Hugging Face's runtime caches to `/tmp`, and starts the API. It does not download weights. Request files, model module cache, and generated-video history are on local Pod storage; copy anything that must persist elsewhere before terminating the Pod.
 
-```bash
-bash /workspace/start.sh
-```
-
-`start.sh` creates `/opt/venv` only when needed, installs the environment there, fetches pinned inference sources and downloads only the model files used by the service into `/workspace/vendor/*`. It then starts the server using weights on the Global Volume. Temporary files are created under `/tmp/lipsync_work` and removed after each request. The MuseTalk FaceParsing checkpoint is hosted on Google Drive and is fetched by its upstream file ID. If that download is unavailable in the Pod, download it manually to `/workspace/vendor/MuseTalk/models/face-parse-bisent/79999_iter.pth` and rerun setup.
-
-The first setup downloads several gigabytes of model files; allow enough free disk space. This is a direct source/venv setup, not a container build. Start the API and dashboard with:
-
-`start.sh` starts the service directly; `run.sh` is also available when the local environment and weights already exist.
-
-Open `http://<pod-host>:8000/`. On a hosted Pod, expose port `8000` in its network/port settings. API docs are at `/docs`; health is at `/health`.
+Expose port `8000` in the Pod's network settings. The dashboard is at `/`, interactive API docs at `/docs`, and health at `/health`.
 
 The service binds to all interfaces and intentionally has no login or API-key check, as requested. Keep the port behind the Pod's own network controls if it should not be publicly reachable. Uploads are bounded to 32 MiB per face file and 8 MiB per voice clip. Video inputs are limited to 5 seconds by default, audio to 30 seconds, and text to 400 characters.
 
 ## API
 
-List preset voices:
-
-```bash
-curl http://localhost:8000/api/voices
-```
-
-Preprocess a face first. This is recommended when the same face is used for a 5-second video, because landmark, mask, and VAE preparation happens before the render request:
-
-```bash
-curl -X POST http://localhost:8000/api/faces/prewarm \
-  -F 'face=@face.jpg'
-```
-
-The response contains a temporary, one-use `face_id`. It is held only in memory/VRAM, expires after `LIPSYNC_FACE_TTL`, and is deleted when consumed. Create a video from a preset with that ID:
-
-The create form and `POST /api/videos` also accept custom pause lengths in seconds: `silence_minor` (default `0.3`), `silence_sentence` (default `0.5`) and `silence_para` (default `0.7`). Each value is limited to 0–5 seconds. These are minimum pauses; natural silence already present in the generated speech is preserved.
-
-`word_delay` (default `0.2`, range 0–5 seconds) inserts silence after every whitespace-separated word. A nonzero value synthesizes each word separately, which increases generation time and may make isolated words sound less connected. Set it to `0` to synthesize the full text normally.
-
-```bash
-curl -X POST http://localhost:8000/api/videos \
-  -F 'face_id=<face-id-from-prewarm>' \
-  -F 'text=Xin chào, hôm nay chúng ta cùng bắt đầu.' \
-  -F 'voice_id=Mai Anh' \
-  --output result.mp4
-```
-
-For a single request without prewarm, upload `face` directly. That path also uses `/tmp` only and does not add anything to the persistent volume.
-
-To receive JSON metadata instead of the MP4 body, use `?response=json`. The JSON includes `video_url`, `download_url`, per-stage timings in milliseconds, the selected voice, and whether the one-shot pre-warmed face was used. Fetch the result or recent history with:
-
-```bash
-curl http://localhost:8000/api/videos
-curl http://localhost:8000/api/videos/<video-id> --output result.mp4
-```
-
-Use `reference_audio` instead of `voice_id` to clone the voice from a short clip:
-
-```bash
-curl -X POST 'http://localhost:8000/api/videos?response=json' \
-  -F 'face=@face.png' \
-  -F 'text=Xin chào, đây là giọng đọc đã chọn.' \
-  -F 'reference_audio=@reference.wav'
-```
-
-The `response=json` option applies to `POST /api/videos`; `GET /api/videos` always returns recent history. The POST default streams the completed MP4 directly. POST responses set `X-Video-ID`, `X-Face-Prepared`, and `Server-Timing` headers.
-
-Example Python client:
-
-```python
-import requests
-
-with open("face.jpg", "rb") as face:
-    response = requests.post(
-        "http://localhost:8000/api/videos",
-        files={"face": face},
-        data={"text": "Xin chào các bạn.", "voice_id": "Mai Anh"},
-        timeout=120,
-    )
-response.raise_for_status()
-with open("result.mp4", "wb") as output:
-    output.write(response.content)
-print(response.headers.get("Server-Timing"))
-```
+For the complete integration reference, including every endpoint, field, response shape, errors, limits, and client examples, see [API.md](API.md). The server also publishes interactive docs at `/docs` and an OpenAPI schema at `/openapi.json`.
 
 ## Runtime Tuning
 
@@ -130,7 +54,7 @@ The UI separates upload, prewarm, queue, TTS, face preparation, and render time.
 - MuseTalk 1.5's realtime script prepares frame latents and segmentation masks once, then encodes Whisper audio and runs the one-step UNet/VAE frame loop. This service exposes that preparation as a one-shot prewarm request, keeps it only in memory, and replaces the script's interactive avatar setup, image-folder I/O, and intermediate PNG sequence with a temporary workspace and FFmpeg raw-frame pipe.
 - Face crops use MuseTalk's S3FD detector, DWPose whole-body ONNX landmarks, 256 x 256 VAE input, and jaw-region parsing. DWPose and parsing weights are loaded on startup.
 - The API serializes GPU model calls through one worker. This avoids unsafe concurrent GPU access in upstream TTS/model implementations; up to three requests can wait by default. A `face_id` is consumed at render start, so it cannot be reused or persist as a disk cache.
-- The server has no authentication or API-key middleware. Request sizes, file types, frame dimensions, clip length, text length, and queue size are bounded. Face preprocessing data is never written to the persistent volume; only completed videos and their metadata are retained in `/workspace/data/videos`.
+- The server has no authentication or API-key middleware. Request sizes, file types, frame dimensions, clip length, text length, and queue size are bounded. Face preprocessing data and completed videos are stored on local Pod disk and are lost when the Pod is terminated.
 - MuseTalk's upstream repository notes that its weights use HDTF and private data and advises contacting the HDTF owners about commercialization. Check the licenses and model terms for every upstream component before commercial distribution.
 
-Sources are pinned in `setup.sh` and `lipsync/bootstrap.py` to the upstream revisions inspected for this implementation. Updating those pins should be accompanied by checking the model paths and inference API again.
+Inference sources are pinned in `pod-start.sh`, and model revisions are pinned in `lipsync/bootstrap.py`. Updating those pins should be accompanied by checking model paths and inference APIs again.

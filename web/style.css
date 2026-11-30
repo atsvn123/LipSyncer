@@ -36,6 +36,10 @@ button, .button { display: inline-block; border-radius: 8px; border: 0; padding:
 .silence-settings legend { padding: 0 6px; color: var(--muted); }
 .silence-settings label { margin: 0; align-self: center; }
 .silence-settings input { padding: 6px 8px; }
+.volume-control { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; margin-top: 14px; }
+.volume-control label { margin: 0; }
+.volume-control output { color: var(--accent); font-variant-numeric: tabular-nums; }
+.volume-control input { grid-column: 1 / -1; padding: 0; accent-color: var(--accent); }
 button:disabled { opacity: .6; cursor: wait; }
 #submit { width: 100%; margin-top: 18px; }
 #status { margin-bottom: 0; min-height: 1.55em; }

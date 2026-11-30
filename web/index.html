@@ -54,6 +54,16 @@
           <input id="silence-para" name="silence_para" type="number" min="0" max="5" step="0.1" value="0.7">
         </fieldset>
         <small>Delay sau mỗi từ sẽ tổng hợp từng từ riêng, nên thời gian tạo video lâu hơn.</small>
+        <div class="volume-control">
+          <label for="tts-volume">Âm lượng TTS</label>
+          <output id="tts-volume-value" for="tts-volume">100%</output>
+          <input id="tts-volume" name="tts_volume_percent" type="range" min="0" max="200" step="1" value="100" list="tts-volume-marks">
+          <datalist id="tts-volume-marks">
+            <option value="0" label="0%"></option>
+            <option value="100" label="100%"></option>
+            <option value="200" label="200%"></option>
+          </datalist>
+        </div>
         <button id="submit" type="submit" disabled>Tạo video MP4</button>
         <p id="status" role="status" aria-live="polite">Đang tải danh sách preset…</p>
       </form>

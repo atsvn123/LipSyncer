@@ -7,6 +7,7 @@ const reference = byId("reference");
 const face = byId("face");
 const faceId = byId("face-id");
 const prewarm = byId("prewarm");
+const ttsVolume = byId("tts-volume");
 const seconds = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const stamp = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "medium" });
 const timingNames = [
@@ -117,6 +118,10 @@ function markFaceConsumed() {
 }
 
 face.addEventListener("change", clearFacePreparation);
+
+ttsVolume.addEventListener("input", () => {
+  byId("tts-volume-value").value = `${ttsVolume.value}%`;
+});
 
 prewarm.addEventListener("click", async () => {
   if (!face.files.length) {
