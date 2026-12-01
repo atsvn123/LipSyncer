@@ -9,7 +9,7 @@ The service reads available voices from `Vieneu.list_preset_voices()`. A face ca
 Use a Linux x86-64 RunPod with an NVIDIA GPU, a current NVIDIA driver, and Global Volume mounted at `/workspace`. Python 3.11, Git, FFmpeg (including `ffprobe`), and `uv` are installed or bootstrapped by `pod-start.sh`. The model folders must already exist at `/workspace/models/MuseTalk` and `/workspace/models/VieNeu-TTS`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/atsvn123/LipSyncer/main/pod-start.sh -o /tmp/pod-start.sh
+curl -fsSL https://raw.githubusercontent.com/atsvn123/LipSyncer/refs/heads/main/pod-start.sh -o /tmp/pod-start.sh
 bash /tmp/pod-start.sh
 ```
 
