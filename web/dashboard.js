@@ -109,14 +109,6 @@ function clearFacePreparation() {
   byId("prewarm-status").textContent = "";
 }
 
-function markFaceConsumed() {
-  faceId.value = "";
-  face.name = "face";
-  face.required = true;
-  byId("face-state").textContent = "Đã dùng · chuẩn bị lại nếu cần";
-  byId("face-state").classList.remove("ready");
-}
-
 face.addEventListener("change", clearFacePreparation);
 
 ttsVolume.addEventListener("input", () => {
@@ -158,7 +150,6 @@ form.addEventListener("submit", async (event) => {
     const body = new FormData(form);
     const video = await getJSON("/api/videos?response=json", { method: "POST", body });
     showVideo(video);
-    if (video.face_prepared) markFaceConsumed();
     status(`MP4 đã sẵn sàng sau ${seconds.format((performance.now() - started) / 1000)} giây.`);
     void loadHistory();
   } catch (error) {

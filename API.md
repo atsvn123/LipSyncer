@@ -18,7 +18,7 @@ File requests use `multipart/form-data`. Let the HTTP client create the multipar
 | --- | --- | --- |
 | `GET` | `/health` | Readiness and queue status. |
 | `GET` | `/api/voices` | List preset voices and default voice ID. |
-| `POST` | `/api/faces/prewarm` | Preprocess a face and return a one-use `face_id`. |
+| `POST` | `/api/faces/prewarm` | Preprocess a face and return a reusable `face_id`. |
 | `POST` | `/api/videos` | Generate a talking-face video. |
 | `GET` | `/api/videos` | List the 30 most recently completed videos. |
 | `GET` | `/api/videos/{video_id}` | Stream or download a generated MP4. |
@@ -78,7 +78,7 @@ Success response:
 
 ```json
 {
-  "face_id": "<one-time-id>",
+  "face_id": "<reusable-id>",
   "expires_in_seconds": 900,
   "timings_ms": {
     "decode": 120,
@@ -90,7 +90,7 @@ Success response:
 }
 ```
 
-Pass `face_id` once to `POST /api/videos` instead of uploading `face` again. The ID is held in server memory, expires after the configured TTL (default 900 seconds), is consumed when rendering starts, and cannot be reused. It does not survive an API restart or Pod replacement. Prewarming is optional; direct face upload during video generation is also supported.
+Pass `face_id` to `POST /api/videos` instead of uploading `face` again. The same ID can be reused for multiple videos while it remains within the configured TTL (default 900 seconds). It is held in server memory, expires automatically after the TTL, and does not survive an API restart or Pod replacement. A new prewarm or a newer face may also evict it when the in-memory face budget is full. Prewarming is optional; direct face upload during video generation is also supported.
 
 ## Generate a video
 
@@ -241,7 +241,7 @@ API errors generally return JSON with a `detail` string:
 | `404` | Video ID not found. |
 | `413` | Total request or per-file size limit exceeded. |
 | `415` | Unsupported content type or filename extension. |
-| `422` | Missing/invalid field, unknown voice, invalid/expired/consumed face ID, or invalid media. |
+| `422` | Missing/invalid field, unknown voice, invalid/expired/evicted face ID, or invalid media. |
 | `429` | Request queue is full. Honor the `Retry-After` header before retrying. |
 | `500` | Inference or video generation failed. Inspect the Pod log for the server-side traceback. |
 

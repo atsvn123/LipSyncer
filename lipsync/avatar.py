@@ -35,7 +35,7 @@ class Avatar:
 
 
 class PreparedFaceStore:
-    """One-shot in-memory face store. Nothing in this class is serialized."""
+    """Reusable in-memory face store with TTL and an LRU memory budget."""
 
     def __init__(self, budget: int, ttl_seconds: int):
         self.entries = OrderedDict()
@@ -56,13 +56,13 @@ class PreparedFaceStore:
         self.size += size
         return face_id
 
-    def take(self, face_id: str) -> tuple[Avatar, dict[str, int]] | None:
+    def get(self, face_id: str) -> tuple[Avatar, dict[str, int]] | None:
         self.expire()
-        item = self.entries.pop(face_id, None)
+        item = self.entries.get(face_id)
         if item is None:
             return None
         avatar, _, timings_ms = item
-        self.size -= avatar.size
+        self.entries.move_to_end(face_id)
         return avatar, timings_ms
 
     def expire(self) -> None:

@@ -2,7 +2,7 @@
 
 API and lightweight dashboard for Vietnamese speech videos, using VieNeu-TTS v3 Turbo and MuseTalk 1.5 GPU inference. Model weights are loaded once when the server starts. Source and the Python virtual environment live on the Pod at `/opt/lipsyncer` and `/opt/venv`; reusable model weights live on the Global Volume at `/workspace/models`; request scratch files and Hugging Face's runtime cache live under `/tmp`.
 
-The service reads available voices from `Vieneu.list_preset_voices()`. A face can be preprocessed once with `/api/faces/prewarm`, which returns a one-shot `face_id`. The prepared avatar exists only in RAM/VRAM, expires after a TTL, and is removed as soon as a render consumes it. There is no persistent face cache and no face cache key is written to `/workspace`.
+The service reads available voices from `Vieneu.list_preset_voices()`. A face can be preprocessed with `/api/faces/prewarm`, which returns a reusable `face_id`. The same ID can be used for multiple renders until its TTL expires; the prepared avatar exists only in RAM/VRAM and is removed when it expires or is evicted for memory. There is no persistent face cache and no face cache key is written to `/workspace`.
 
 ## Linux Pod Setup
 
@@ -42,7 +42,7 @@ Useful environment variables:
 | `LIPSYNC_BATCH` | `8` | MuseTalk frames per GPU batch; reduce to `4` or `2` if memory is limited. |
 | `LIPSYNC_MAX_EDGE` | `768` | Maximum input dimension after decode. |
 | `LIPSYNC_CLIP_SECONDS` | `5` | Maximum duration sampled from a face video. |
-| `LIPSYNC_FACE_STORE_MIB` | `768` | RAM/VRAM budget for one-shot prepared face avatars. |
+| `LIPSYNC_FACE_STORE_MIB` | `768` | RAM/VRAM budget for prepared face avatars. |
 | `LIPSYNC_FACE_TTL` | `900` | Seconds before an unused `face_id` expires. |
 | `LIPSYNC_CUDA_GRAPH` | `1` | Capture MuseTalk's static FP16 GPU graph at startup. Set `0` if capture runs out of VRAM. |
 | `LIPSYNC_ENCODER` | `auto` | Select `h264_nvenc` or `libx264`; automatic mode checks NVENC at startup. |
@@ -59,9 +59,9 @@ The UI separates upload, prewarm, queue, TTS, face preparation, and render time.
 
 ## Implementation Notes
 
-- MuseTalk 1.5's realtime script prepares frame latents and segmentation masks once, then encodes Whisper audio and runs the one-step UNet/VAE frame loop. This service exposes that preparation as a one-shot prewarm request, keeps it only in memory, and replaces the script's interactive avatar setup, image-folder I/O, and intermediate PNG sequence with a temporary workspace and FFmpeg raw-frame pipe.
+- MuseTalk 1.5's realtime script prepares frame latents and segmentation masks once, then encodes Whisper audio and runs the one-step UNet/VAE frame loop. This service exposes that preparation as a reusable in-memory prewarm request, keeps it until TTL expiry or memory eviction, and replaces the script's interactive avatar setup, image-folder I/O, and intermediate PNG sequence with a temporary workspace and FFmpeg raw-frame pipe.
 - Face crops use MuseTalk's S3FD detector, DWPose whole-body ONNX landmarks, 256 x 256 VAE input, and jaw-region parsing. DWPose and parsing weights are loaded on startup.
-- The API serializes GPU model calls through one worker. This avoids unsafe concurrent GPU access in upstream TTS/model implementations; up to three requests can wait by default. A `face_id` is consumed at render start, so it cannot be reused or persist as a disk cache.
+- The API serializes GPU model calls through one worker. This avoids unsafe concurrent GPU access in upstream TTS/model implementations; up to three requests can wait by default. A prepared `face_id` remains reusable in memory until its TTL expires or it is evicted; it is never written as a disk cache.
 - The server has no authentication or API-key middleware. Request sizes, file types, frame dimensions, clip length, text length, and queue size are bounded. Face preprocessing data and completed videos are stored on local Pod disk and are lost when the Pod is terminated.
 - MuseTalk's upstream repository notes that its weights use HDTF and private data and advises contacting the HDTF owners about commercialization. Check the licenses and model terms for every upstream component before commercial distribution.
 

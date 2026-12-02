@@ -226,7 +226,7 @@ class Pipeline:
                word_delay: float, volume_percent: float, work: Path) -> dict:
         output = work / "video.mp4"
         audio = work / "speech.wav"
-        prepared_item = self.faces.take(face_id) if face_id else None
+        prepared_item = self.faces.get(face_id) if face_id else None
         avatar = prepared_item[0] if prepared_item else None
         prepared_timings = prepared_item[1] if prepared_item else None
         prepared = avatar is not None
